@@ -379,6 +379,8 @@ fileprivate extension _EasyHandle {
             return NSURLErrorNetworkConnectionLost
         case (CFURLSessionEasyCodeSEND_ERROR, ECONNRESET):
             return NSURLErrorNetworkConnectionLost
+        case (CFURLSessionEasyCodeSSL_CONNECT_ERROR, _):
+            return NSURLErrorSecureConnectionFailed
         case (CFURLSessionEasyCodeGOT_NOTHING, _):
             return NSURLErrorBadServerResponse
         case (CFURLSessionEasyCodeABORTED_BY_CALLBACK, _):

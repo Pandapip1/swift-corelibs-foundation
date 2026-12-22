@@ -289,17 +289,23 @@ extension _EasyHandle {
         try! CFURLSession_easy_setopt_long(rawHandle, CFURLSessionOptionPROTOCOLS, protocols).asError()
         try! CFURLSession_easy_setopt_long(rawHandle, CFURLSessionOptionREDIR_PROTOCOLS, protocols).asError()
         setCARootBundlePath()
+        setMinimumTLSVersion()
         //TODO: Added in libcurl 7.45.0
         //TODO: Set default protocol for schemeless URLs
         //CURLOPT_DEFAULT_PROTOCOL available only in libcurl 7.45.0
     }
     
+    func setMinimumTLSVersion() {
+        try! CFURLSession_easy_setopt_long(rawHandle, CFURLSessionOptionSSLVERSION, CFURLSessionSSLVersionTLSv1_2).asError()
+    }
+
     func setAllowedProtocolsToAll() {
         let protocols = (CFURLSessionProtocolALL)
         let redirectProtocols = (CFURLSessionProtocolHTTP | CFURLSessionProtocolHTTPS)
         try! CFURLSession_easy_setopt_long(rawHandle, CFURLSessionOptionPROTOCOLS, protocols).asError()
         try! CFURLSession_easy_setopt_long(rawHandle, CFURLSessionOptionREDIR_PROTOCOLS, redirectProtocols).asError()
         setCARootBundlePath()
+        setMinimumTLSVersion()
     }
     
     //TODO: Proxy setting, namely CFURLSessionOptionPROXY, CFURLSessionOptionPROXYPORT,

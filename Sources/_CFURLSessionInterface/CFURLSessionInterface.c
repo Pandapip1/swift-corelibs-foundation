@@ -373,6 +373,8 @@ CFURLSessionProtocol const CFURLSessionProtocolRTMPTS = CURLPROTO_RTMPTS;
 CFURLSessionProtocol const CFURLSessionProtocolGOPHER = CURLPROTO_GOPHER;
 CFURLSessionProtocol const CFURLSessionProtocolALL = CURLPROTO_ALL;
 
+long const CFURLSessionSSLVersionTLSv1_2 = CURL_SSLVERSION_TLSv1_2;
+
 
 #if LIBCURL_VERSION_MAJOR > 7 || (LIBCURL_VERSION_MAJOR == 7 && LIBCURL_VERSION_MINOR >= 86)
 CFURLSessionWebSocketsMessageFlag const CFURLSessionWebSocketsText = CURLWS_TEXT;

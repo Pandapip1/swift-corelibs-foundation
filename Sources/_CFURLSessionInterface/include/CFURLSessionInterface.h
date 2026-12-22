@@ -540,6 +540,8 @@ CF_EXPORT CFURLSessionProtocol const CFURLSessionProtocolGOPHER; // CURLPROTO_GO
 //CF_EXPORT CFURLSessionProtocol const CFURLSessionProtocolSMBS; // CURLPROTO_SMBS
 CF_EXPORT CFURLSessionProtocol const CFURLSessionProtocolALL; // CURLPROTO_ALL
 
+CF_EXPORT long const CFURLSessionSSLVersionTLSv1_2; // CURL_SSLVERSION_TLSv1_2
+
 
 // The following WebSockets symbols are -1 on libcurl < 7.86.0, or when WebSockets are disabled
 
