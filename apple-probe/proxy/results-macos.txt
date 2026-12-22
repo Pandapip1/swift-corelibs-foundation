@@ -1,0 +1,13 @@
+refusing proxy failover=false: error -1005 proxied=[["CONNECT target.invalid:51507 HTTP/1.1"]]
+refusing proxy failover=true: error -1003 proxied=[["CONNECT target.invalid:51512 HTTP/1.1"]]
+dead proxy failover=false: error -1004
+dead proxy failover=true: error -1003
+refusing then live failover=false: status 200 proxied=[["CONNECT target.invalid:51528 HTTP/1.1"], ["CONNECT target.invalid:51528 HTTP/1.1"]]
+refusing then live failover=true: status 200 proxied=[["CONNECT target.invalid:51534 HTTP/1.1"], ["CONNECT target.invalid:51534 HTTP/1.1"]]
+dead then live failover=false: status 200 proxied=[["CONNECT target.invalid:51542 HTTP/1.1"]]
+dead then live failover=true: status 200 proxied=[["CONNECT target.invalid:51552 HTTP/1.1"]]
+loopback bypass http target.local: status 200 proxied=[["CONNECT target.local:51558 HTTP/1.1"]]
+loopback bypass http localhost.: status 200 proxied=[[]]
+loopback bypass http 127.0.0.2: error -1001 proxied=[[]]
+loopback bypass http [::1]: error -1004 proxied=[[]]
+loopback bypass http target.localhost: status 200 proxied=[["CONNECT target.localhost:51594 HTTP/1.1"]]
