@@ -49,6 +49,8 @@ internal extension URLSession {
         /// The proxy dictionary, as described by <CFNetwork/CFHTTPStream.h>
         // TODO: It would be nice to have the type not be AnyHashable, but for now we need this for source compatibility.
         nonisolated(unsafe) let connectionProxyDictionary: [AnyHashable : Any]?
+
+        let proxies: [_URLSessionProxy]
         
         /// Allow the use of HTTP pipelining
         let httpShouldUsePipelining: Bool
@@ -91,6 +93,7 @@ internal extension URLSession._Configuration {
         allowsCellularAccess = config.allowsCellularAccess
         isDiscretionary = config.isDiscretionary
         connectionProxyDictionary = config.connectionProxyDictionary
+        proxies = config._proxies
         httpShouldUsePipelining = config.httpShouldUsePipelining
         httpShouldSetCookies = config.httpShouldSetCookies
         httpCookieAcceptPolicy = config.httpCookieAcceptPolicy

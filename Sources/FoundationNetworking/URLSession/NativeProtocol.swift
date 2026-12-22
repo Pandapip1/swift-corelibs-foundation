@@ -34,6 +34,7 @@ internal let enableDebugOutput: Bool = {
 
 internal class _NativeProtocol: URLProtocol, _EasyHandleDelegate {
     internal var easyHandle: _EasyHandle!
+    private var proxyRoutes: (url: URL, routes: [_ProxyRoute])?
     internal lazy var tempFileURL: URL = {
         let fileName = NSTemporaryDirectory() + NSUUID().uuidString + ".tmp"
         _ = FileManager.default.createFile(atPath: fileName, contents: nil)
@@ -220,6 +221,11 @@ internal class _NativeProtocol: URLProtocol, _EasyHandleDelegate {
         // to the delegate. But in case of redirects etc. we might send another
         // request.
         guard error == nil else {
+            if advanceProxyRoute(), let request = task?.currentRequest, let workQueue = task?.workQueue {
+                nonisolated(unsafe) let nonisolatedSelf = self
+                workQueue.async { nonisolatedSelf.startNewTransfer(with: request) }
+                return
+            }
             internalState = .transferFailed
             failWith(error: error!, request: request)
             return
@@ -341,6 +347,21 @@ internal class _NativeProtocol: URLProtocol, _EasyHandleDelegate {
         
         progressReporter.totalUnitCount = progress.totalBytesExpectedToReceive + progress.totalBytesExpectedToSend
         progressReporter.completedUnitCount = progress.totalBytesReceived + progress.totalBytesSent
+    }
+
+    func proxyRoute(for url: URL, configuration: URLSession._Configuration) -> _ProxyRoute? {
+        guard !configuration.proxies.isEmpty, let host = url.host else { return nil }
+        if proxyRoutes?.url != url {
+            proxyRoutes = (url, _URLSessionProxy.routes(toHost: host, through: configuration.proxies))
+        }
+        return proxyRoutes?.routes.first
+    }
+
+    private func advanceProxyRoute() -> Bool {
+        guard easyHandle.failedAtProxy, var remaining = proxyRoutes, remaining.routes.count > 1 else { return false }
+        remaining.routes.removeFirst()
+        proxyRoutes = remaining
+        return true
     }
 
     func didReceiveServerTrust(certificateChain: [Data], failure: _ServerTrustFailure?, reason: String) -> NSError? {

@@ -328,6 +328,7 @@ internal class _HTTPURLProtocol: _NativeProtocol {
         let session = task?.session as! URLSession
         let _config = session._configuration
         easyHandle.set(sessionConfig: _config)
+        easyHandle.set(proxyRoute: proxyRoute(for: url, configuration: _config))
         easyHandle.setAllowedProtocolsToHTTPAndHTTPS()
         do {
             switch (body, try body.getBodyLength()) {

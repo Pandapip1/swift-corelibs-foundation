@@ -83,6 +83,8 @@ internal final class _EasyHandle {
     fileprivate let serverTrust = UnsafeMutablePointer<CFURLSessionServerTrust>.allocate(capacity: 1)
     fileprivate var serverTrustHost: UnsafeMutablePointer<CChar>?
     internal var serverTrustFailure: NSError?
+    internal private(set) var proxyRoute: _ProxyRoute?
+    internal var failedAtProxy = false
 
     init(delegate: _EasyHandleDelegate) {
         self.delegate = delegate
@@ -310,6 +312,27 @@ extension _EasyHandle {
         serverTrust.pointee.host = UnsafePointer(serverTrustHost)
         serverTrustFailure = nil
         try! CFURLSession_easy_setopt_server_trust(rawHandle, serverTrust).asError()
+    }
+
+    func set(proxyRoute route: _ProxyRoute?) {
+        proxyRoute = route
+        failedAtProxy = false
+        switch route {
+        case nil:
+            try! CFURLSession_easy_setopt_ptr(rawHandle, CFURLSessionOptionPROXY, nil).asError()
+            try! CFURLSession_easy_setopt_long(rawHandle, CFURLSessionOptionHTTPPROXYTUNNEL, 0).asError()
+        case .direct:
+            "".withCString {
+                try! CFURLSession_easy_setopt_ptr(rawHandle, CFURLSessionOptionPROXY, UnsafeMutablePointer(mutating: $0)).asError()
+            }
+            try! CFURLSession_easy_setopt_long(rawHandle, CFURLSessionOptionHTTPPROXYTUNNEL, 0).asError()
+        case .proxy(let host, let port):
+            let authority = host.contains(":") ? "[\(host)]" : host
+            "http://\(authority):\(port)".withCString {
+                try! CFURLSession_easy_setopt_ptr(rawHandle, CFURLSessionOptionPROXY, UnsafeMutablePointer(mutating: $0)).asError()
+            }
+            try! CFURLSession_easy_setopt_long(rawHandle, CFURLSessionOptionHTTPPROXYTUNNEL, 1).asError()
+        }
     }
 
     func setMinimumTLSVersion() {

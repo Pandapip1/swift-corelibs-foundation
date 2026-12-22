@@ -36,6 +36,7 @@ add_library(FoundationNetworking
     URLSession/libcurl/MultiHandle.swift
     URLSession/Message.swift
     URLSession/NativeProtocol.swift
+    URLSession/ProxyRoute.swift
     URLSession/NetworkingSpecific.swift
     URLSession/TaskRegistry.swift
     URLSession/TransferState.swift

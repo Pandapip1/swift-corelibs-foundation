@@ -332,6 +332,7 @@ fileprivate extension URLSession._MultiHandle {
             fatalError("Transfer completed for easy handle, but it is not in the list of added handles.")
         }
         let easyHandle = easyHandles[idx]
+        easyHandle.failedAtProxy = easyCode == CFURLSessionEasyCodeCOULDNT_CONNECT && easyHandle.proxyRoute != nil && easyHandle.proxyRoute != .direct
         // Find the NSURLError code
         var error: NSError?
         if let serverTrustFailure = easyHandle.serverTrustFailure {
@@ -365,6 +366,11 @@ fileprivate extension _EasyHandle {
     /// - Note: The error value is set only on failure. You can't use it to
     ///   determine *if* something failed or not, only *why* it failed.
     func urlErrorCode(for easyCode: CFURLSessionEasyCode) -> Int? {
+        if failedAtProxy {
+            var proxyResponseCode = 0
+            try! CFURLSession_easy_getinfo_long(rawHandle, CFURLSessionInfoHTTP_CONNECTCODE, &proxyResponseCode).asError()
+            return proxyResponseCode == 0 ? NSURLErrorCannotConnectToHost : NSURLErrorNetworkConnectionLost
+        }
         switch (easyCode, CInt(connectFailureErrno)) {
         case (CFURLSessionEasyCodeOK, _):
             return nil

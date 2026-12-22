@@ -75,7 +75,8 @@ open class URLSessionConfiguration : NSObject, NSCopying, @unchecked Sendable {
                   urlCredentialStorage: .shared,
                   urlCache: .shared,
                   shouldUseExtendedBackgroundIdleMode: false,
-                  protocolClasses: [_HTTPURLProtocol.self, _FTPURLProtocol.self, _WebSocketURLProtocol.self])
+                  protocolClasses: [_HTTPURLProtocol.self, _FTPURLProtocol.self, _WebSocketURLProtocol.self],
+                  proxies: [])
     }
     
     private init(identifier: String?,
@@ -95,7 +96,8 @@ open class URLSessionConfiguration : NSObject, NSCopying, @unchecked Sendable {
                  urlCredentialStorage: URLCredentialStorage?,
                  urlCache: URLCache?,
                  shouldUseExtendedBackgroundIdleMode: Bool,
-                 protocolClasses: [AnyClass]?)
+                 protocolClasses: [AnyClass]?,
+                 proxies: [_URLSessionProxy])
     {
         self.identifier = identifier
         self.requestCachePolicy = requestCachePolicy
@@ -115,6 +117,7 @@ open class URLSessionConfiguration : NSObject, NSCopying, @unchecked Sendable {
         self.urlCache = urlCache
         self.shouldUseExtendedBackgroundIdleMode = shouldUseExtendedBackgroundIdleMode
         self.protocolClasses = protocolClasses
+        self._proxies = proxies
     }
     
     open override func copy() -> Any {
@@ -140,7 +143,8 @@ open class URLSessionConfiguration : NSObject, NSCopying, @unchecked Sendable {
             urlCredentialStorage: urlCredentialStorage,
             urlCache: urlCache,
             shouldUseExtendedBackgroundIdleMode: shouldUseExtendedBackgroundIdleMode,
-            protocolClasses: protocolClasses)
+            protocolClasses: protocolClasses,
+            proxies: _proxies)
     }
     
     open class var `default`: URLSessionConfiguration {
@@ -193,6 +197,8 @@ open class URLSessionConfiguration : NSObject, NSCopying, @unchecked Sendable {
     
     /* The proxy dictionary, as described by <CFNetwork/CFHTTPStream.h> */
     open var connectionProxyDictionary: [AnyHashable : Any]? = nil
+
+    open var _proxies: [_URLSessionProxy] = []
     
     // TODO: We don't have the SSLProtocol type from Security
     /*
