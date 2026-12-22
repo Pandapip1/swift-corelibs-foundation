@@ -77,6 +77,7 @@ public protocol URLSessionDelegate : NSObjectProtocol, Sendable {
 extension URLSessionDelegate {
     public func urlSession(_ session: URLSession, didBecomeInvalidWithError error: Error?) { }
     public func urlSession(_ session: URLSession, didReceive challenge: URLAuthenticationChallenge, completionHandler: @Sendable @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void) {
+        (challenge.sender as? _URLSessionConnectionChallengeSender)?.sessionDelegateDeclined()
         completionHandler(.performDefaultHandling, nil)
     }
 }

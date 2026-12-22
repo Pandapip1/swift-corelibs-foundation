@@ -638,6 +638,23 @@ typedef int (CFURLSessionTransferInfoCallback)(void *_Nullable userp, long long 
 CF_EXPORT CFURLSessionEasyCode CFURLSession_easy_setopt_tc(CFURLSessionEasyHandle _Nonnull curl, CFURLSessionOption option, CFURLSessionTransferInfoCallback * _Nullable a);
 typedef int (CFURLSessionCloseSocketCallback)(void *_Nullable clientp, CFURLSession_socket_t item);
 CF_EXPORT CFURLSessionEasyCode CFURLSession_easy_setopt_scl(CFURLSessionEasyHandle _Nonnull curl, CFURLSessionOption option, CFURLSessionCloseSocketCallback * _Nullable a);
+typedef CF_CLOSED_ENUM(int, CFURLSessionServerTrustResult) {
+    CFURLSessionServerTrustResultTrusted,
+    CFURLSessionServerTrustResultExpired,
+    CFURLSessionServerTrustResultNotYetValid,
+    CFURLSessionServerTrustResultUnknownIssuer,
+    CFURLSessionServerTrustResultHostnameMismatch,
+    CFURLSessionServerTrustResultWrongUsage,
+    CFURLSessionServerTrustResultValidityPeriodTooLong,
+    CFURLSessionServerTrustResultUntrusted,
+};
+typedef int (CFURLSessionServerTrustCallback)(void *_Nullable userdata, CFURLSessionServerTrustResult result, const char *_Nonnull reason, const unsigned char *_Nonnull const *_Nonnull certificates, const size_t *_Nonnull lengths, size_t count);
+typedef struct CFURLSessionServerTrust {
+    CFURLSessionServerTrustCallback *_Nonnull callback;
+    void *_Nullable userdata;
+    const char *_Nullable host;
+} CFURLSessionServerTrust;
+CF_EXPORT CFURLSessionEasyCode CFURLSession_easy_setopt_server_trust(CFURLSessionEasyHandle _Nonnull curl, CFURLSessionServerTrust *_Nonnull trust);
 
 CF_EXPORT CFURLSessionEasyCode CFURLSession_easy_getinfo_long(CFURLSessionEasyHandle _Nonnull curl, CFURLSessionInfo info, long *_Nonnull a);
 CF_EXPORT CFURLSessionEasyCode CFURLSession_easy_getinfo_double(CFURLSessionEasyHandle _Nonnull curl, CFURLSessionInfo info, double *_Nonnull a);

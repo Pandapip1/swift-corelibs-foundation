@@ -32,7 +32,9 @@ target_compile_options(_CFURLSessionInterface PRIVATE
 
 target_link_libraries(_CFURLSessionInterface PRIVATE
     dispatch
-    CURL::libcurl)
+    CURL::libcurl
+    OpenSSL::SSL
+    OpenSSL::Crypto)
 
 if(NOT BUILD_SHARED_LIBS)
     set_property(GLOBAL APPEND PROPERTY Foundation_EXPORTS _CFURLSessionInterface)

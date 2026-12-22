@@ -186,6 +186,19 @@ open class URLAuthenticationChallenge : NSObject, @unchecked Sendable {
     }
 }
 
+final class _URLSessionConnectionChallengeSender : URLSessionAuthenticationChallengeSender, @unchecked Sendable {
+    private let lock = NSLock()
+    private var _sessionDelegateDeclined = false
+
+    func sessionDelegateDeclined() {
+        lock.withLock { _sessionDelegateDeclined = true }
+    }
+
+    var sessionDelegateDidDecline: Bool {
+        lock.withLock { _sessionDelegateDeclined }
+    }
+}
+
 class URLSessionAuthenticationChallengeSender : NSObject, URLAuthenticationChallengeSender, @unchecked Sendable {
     func cancel(_ challenge: URLAuthenticationChallenge) {
         fatalError("swift-corelibs-foundation only supports URLSession; for challenges coming from URLSession, please implement the appropriate URLSessionTaskDelegate methods rather than using the sender argument.")

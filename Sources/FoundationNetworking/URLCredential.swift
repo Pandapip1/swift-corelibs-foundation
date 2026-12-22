@@ -45,8 +45,12 @@ extension URLCredential {
     @discussion This class is an immutable object representing an authentication credential.  The actual type of the credential is determined by the constructor called in the categories declared below.
 */
 open class URLCredential : NSObject, NSSecureCoding, NSCopying, @unchecked Sendable {
-    private let _user : String
-    private let _password : String
+    private enum _Kind: Equatable {
+        case password(user: String, password: String)
+        case serverTrust(certificateChain: [Data])
+    }
+
+    private let _kind : _Kind
     private let _persistence : Persistence
     
     /*!
@@ -58,10 +62,20 @@ open class URLCredential : NSObject, NSSecureCoding, NSCopying, @unchecked Senda
         @result The initialized URLCredential
      */
     public init(user: String, password: String, persistence: Persistence) {
-        _user = user
-        _password = password
+        _kind = .password(user: user, password: password)
         _persistence = persistence
         super.init()
+    }
+
+    public init(_serverCertificateChain certificateChain: [Data]) {
+        _kind = .serverTrust(certificateChain: certificateChain)
+        _persistence = .forSession
+        super.init()
+    }
+
+    public var _serverCertificateChain: [Data]? {
+        guard case .serverTrust(let certificateChain) = _kind else { return nil }
+        return certificateChain
     }
     
     /*!
@@ -82,11 +96,13 @@ open class URLCredential : NSObject, NSSecureCoding, NSCopying, @unchecked Senda
             return String._unconditionallyBridgeFromObjectiveC(value)
         }
         
-        let encodedUser = aDecoder.decodeObject(forKey: "NS._user") as! NSString
-        self._user = bridgeString(encodedUser)!
-        
-        let encodedPassword = aDecoder.decodeObject(forKey: "NS._password") as! NSString
-        self._password = bridgeString(encodedPassword)!
+        if let encodedChain = aDecoder.decodeObject(forKey: "NS._serverCertificateChain") as? NSArray {
+            self._kind = .serverTrust(certificateChain: encodedChain.map { ($0 as! NSData)._bridgeToSwift() })
+        } else {
+            let encodedUser = aDecoder.decodeObject(forKey: "NS._user") as! NSString
+            let encodedPassword = aDecoder.decodeObject(forKey: "NS._password") as! NSString
+            self._kind = .password(user: bridgeString(encodedUser)!, password: bridgeString(encodedPassword)!)
+        }
         
         let encodedPersistence = aDecoder.decodeObject(forKey: "NS._persistence") as! NSNumber
         self._persistence = Persistence(rawValue: encodedPersistence.uintValue)!
@@ -97,8 +113,13 @@ open class URLCredential : NSObject, NSSecureCoding, NSCopying, @unchecked Senda
             preconditionFailure("Unkeyed coding is unsupported.")
         }
         
-        aCoder.encode(self._user._bridgeToObjectiveC(), forKey: "NS._user")
-        aCoder.encode(self._password._bridgeToObjectiveC(), forKey: "NS._password")
+        switch _kind {
+        case .password(let user, let password):
+            aCoder.encode(user._bridgeToObjectiveC(), forKey: "NS._user")
+            aCoder.encode(password._bridgeToObjectiveC(), forKey: "NS._password")
+        case .serverTrust(let certificateChain):
+            aCoder.encode(certificateChain.map { $0._bridgeToObjectiveC() }._bridgeToObjectiveC(), forKey: "NS._serverCertificateChain")
+        }
         aCoder.encode(self._persistence.rawValue._bridgeToObjectiveC(), forKey: "NS._persistence")
     }
     
@@ -117,8 +138,7 @@ open class URLCredential : NSObject, NSSecureCoding, NSCopying, @unchecked Senda
     open override func isEqual(_ object: Any?) -> Bool {
         guard let other = object as? URLCredential else { return false }
         return other === self
-            || (other._user == self._user
-                && other._password == self._password
+            || (other._kind == self._kind
                 && other._persistence == self._persistence)
     }
     
@@ -134,7 +154,10 @@ open class URLCredential : NSObject, NSSecureCoding, NSCopying, @unchecked Senda
         @abstract Get the username
         @result The user string
      */
-    open var user: String? { return _user }
+    open var user: String? {
+        guard case .password(let user, _) = _kind else { return nil }
+        return user
+    }
     
     /*!
         @method password
@@ -144,7 +167,10 @@ open class URLCredential : NSObject, NSSecureCoding, NSCopying, @unchecked Senda
         password from an external store, possible resulting in prompting,
         so do not call it unless needed.
      */
-    open var password: String? { return _password }
+    open var password: String? {
+        guard case .password(_, let password) = _kind else { return nil }
+        return password
+    }
 
     /*!
         @method hasPassword
@@ -156,7 +182,7 @@ open class URLCredential : NSObject, NSSecureCoding, NSCopying, @unchecked Senda
         user may refuse access.
      */
     open var hasPassword: Bool {
-        // Currently no support for SecTrust/SecIdentity, always return true
+        guard case .password = _kind else { return false }
         return true
     }
 }

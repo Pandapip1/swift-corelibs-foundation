@@ -343,6 +343,60 @@ internal class _NativeProtocol: URLProtocol, _EasyHandleDelegate {
         progressReporter.completedUnitCount = progress.totalBytesReceived + progress.totalBytesSent
     }
 
+    func didReceiveServerTrust(certificateChain: [Data], failure: _ServerTrustFailure?, reason: String) -> NSError? {
+        guard let task, let session = task.session as? URLSession,
+              let url = easyHandle._url, let host = url.host, let scheme = url.scheme else {
+            fatalError("Received a server trust challenge, but there is no task with a URL.")
+        }
+        let protectionSpace = URLProtectionSpace(host: host, port: url.port ?? URLProtectionSpace.defaultPort(forScheme: scheme), protocol: scheme,
+                                                 serverCertificateChain: certificateChain, serverTrustFailure: failure)
+        let sender = _URLSessionConnectionChallengeSender()
+        let challenge = URLAuthenticationChallenge(protectionSpace: protectionSpace, proposedCredential: nil, previousFailureCount: 0,
+                                                   failureResponse: nil, error: nil, sender: sender)
+
+        let answered = DispatchSemaphore(value: 0)
+        nonisolated(unsafe) var answer: (disposition: URLSession.AuthChallengeDisposition, credential: URLCredential?) = (.performDefaultHandling, nil)
+        let complete: @Sendable (URLSession.AuthChallengeDisposition, URLCredential?) -> Void = { disposition, credential in
+            answer = (disposition, credential)
+            answered.signal()
+        }
+        let askTaskDelegate: @Sendable () -> Void = {
+            guard let delegate = task.delegate else { return complete(.performDefaultHandling, nil) }
+            delegate.urlSession(session, task: task, didReceive: challenge, completionHandler: complete)
+        }
+        session.delegateQueue.addOperation {
+            guard let sessionDelegate = session.delegate else { return askTaskDelegate() }
+            sessionDelegate.urlSession(session, didReceive: challenge) { disposition, credential in
+                if sender.sessionDelegateDidDecline {
+                    askTaskDelegate()
+                } else {
+                    complete(disposition, credential)
+                }
+            }
+        }
+        answered.wait()
+
+        let defaultHandling = failure.map { failure in
+            NSError(domain: NSURLErrorDomain, code: failure.urlErrorCode, userInfo: [
+                NSLocalizedDescriptionKey: "The certificate for \(host) is not trusted: \(reason)",
+                NSURLErrorFailingURLErrorKey: url,
+                NSURLErrorFailingURLStringErrorKey: url.absoluteString,
+            ])
+        }
+        switch (answer.disposition, answer.credential) {
+        case (.performDefaultHandling, _), (.rejectProtectionSpace, _), (.useCredential, nil):
+            return defaultHandling
+        case (.useCredential, .some):
+            return nil
+        case (.cancelAuthenticationChallenge, _):
+            return NSError(domain: NSURLErrorDomain, code: NSURLErrorCancelled, userInfo: [
+                NSLocalizedDescriptionKey: "The server trust challenge for \(host) was cancelled",
+                NSURLErrorFailingURLErrorKey: url,
+                NSURLErrorFailingURLStringErrorKey: url.absoluteString,
+            ])
+        }
+    }
+
     /// The data drain.
     ///
     /// This depends on what the delegate / completion handler need.
@@ -692,5 +746,15 @@ extension URLSession {
     static func printDebug(_ text: @autoclosure () -> String) {
         guard enableDebugOutput else { return }
         debugPrint(text())
+    }
+}
+
+fileprivate extension _ServerTrustFailure {
+    var urlErrorCode: Int {
+        switch self {
+        case .expired: NSURLErrorServerCertificateHasBadDate
+        case .notYetValid: NSURLErrorServerCertificateNotYetValid
+        case .unknownIssuer, .hostnameMismatch, .wrongUsage, .validityPeriodTooLong, .untrusted: NSURLErrorServerCertificateUntrusted
+        }
     }
 }

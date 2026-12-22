@@ -105,9 +105,18 @@ public let NSURLAuthenticationMethodClientCertificate: String = "NSURLAuthentica
     @const NSURLAuthenticationMethodServerTrust
     @abstract SecTrustRef validation required.  Applies to any protocol.
  */
-@available(*, unavailable, message: "swift-corelibs-foundation does not support methods of authentication that rely on the Darwin Security framework.")
 public let NSURLAuthenticationMethodServerTrust: String = "NSURLAuthenticationMethodServerTrust"
 
+
+public enum _ServerTrustFailure: Sendable, Hashable {
+    case expired
+    case notYetValid
+    case unknownIssuer
+    case hostnameMismatch
+    case wrongUsage
+    case validityPeriodTooLong
+    case untrusted
+}
 
 /*!
     @class URLProtectionSpace
@@ -122,6 +131,7 @@ open class URLProtectionSpace : NSObject, NSCopying, @unchecked Sendable {
     private let _protocol: String?
     private let _realm: String?
     private let _authenticationMethod: String
+    private let _serverTrust: (certificateChain: [Data], failure: _ServerTrustFailure?)?
 
     open override func copy() -> Any {
         return copy(with: nil)
@@ -153,6 +163,26 @@ open class URLProtectionSpace : NSObject, NSCopying, @unchecked Sendable {
         _authenticationMethod = authenticationMethod ?? NSURLAuthenticationMethodDefault
         _proxyType = nil
         _isProxy = false
+        _serverTrust = nil
+    }
+
+    internal init(host: String, port: Int, protocol: String, serverCertificateChain: [Data], serverTrustFailure: _ServerTrustFailure?) {
+        _host = host
+        _port = port
+        _protocol = `protocol`
+        _realm = nil
+        _authenticationMethod = NSURLAuthenticationMethodServerTrust
+        _proxyType = nil
+        _isProxy = false
+        _serverTrust = (serverCertificateChain, serverTrustFailure)
+    }
+
+    public var _serverCertificateChain: [Data]? {
+        _serverTrust?.certificateChain
+    }
+
+    public var _serverTrustFailure: _ServerTrustFailure? {
+        _serverTrust?.failure
     }
     
     /*!
@@ -177,6 +207,7 @@ open class URLProtectionSpace : NSObject, NSCopying, @unchecked Sendable {
         _authenticationMethod = authenticationMethod ?? NSURLAuthenticationMethodDefault
         _isProxy = true
         _protocol = nil
+        _serverTrust = nil
     }
 
     /*!
@@ -328,6 +359,13 @@ open class URLProtectionSpace : NSObject, NSCopying, @unchecked Sendable {
 }
 
 extension URLProtectionSpace {
+    private static let httpDefaultPort = 80
+    private static let httpsDefaultPort = 443
+
+    static func defaultPort(forScheme scheme: String) -> Int {
+        scheme == "http" ? httpDefaultPort : httpsDefaultPort
+    }
+
     //an internal helper to create a URLProtectionSpace from a HTTPURLResponse 
     static func create(with response: HTTPURLResponse) -> URLProtectionSpace? {
         // Using first challenge, as we don't support multiple challenges yet
@@ -337,7 +375,7 @@ extension URLProtectionSpace {
         guard let url = response.url, let host = url.host, let proto = url.scheme, proto == "http" || proto == "https" else {
             return nil
         }
-        let port = url.port ?? (proto == "http" ? 80 : 443)
+        let port = url.port ?? URLProtectionSpace.defaultPort(forScheme: proto)
         return URLProtectionSpace(host: host,
                                   port: port,
                                   protocol: proto,
@@ -367,12 +405,4 @@ extension URLProtectionSpace {
      */
     @available(*, deprecated, message: "swift-corelibs-foundation does not currently support certificate authentication.")
     public var distinguishedNames: [Data]? { return nil }
-    
-    /*!
-        @method serverTrust
-        @abstract Returns a SecTrustRef which represents the state of the servers SSL transaction state
-        @result A SecTrustRef from Security.framework.  (Nil if the authenticationMethod is not NSURLAuthenticationMethodServerTrust)
-     */
-    @available(*, unavailable, message: "swift-corelibs-foundation does not support methods of authentication that rely on the Darwin Security framework.")
-    public var serverTrust: Any? { NSUnsupported() }
-}
+    }

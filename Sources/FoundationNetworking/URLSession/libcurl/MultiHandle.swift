@@ -334,7 +334,9 @@ fileprivate extension URLSession._MultiHandle {
         let easyHandle = easyHandles[idx]
         // Find the NSURLError code
         var error: NSError?
-        if let errorCode = easyHandle.urlErrorCode(for: easyCode) {
+        if let serverTrustFailure = easyHandle.serverTrustFailure {
+            error = serverTrustFailure
+        } else if let errorCode = easyHandle.urlErrorCode(for: easyCode) {
             var errorDescription: String = ""
             if easyHandle.errorBuffer[0] == 0 {
                 let description = CFURLSessionEasyCodeDescription(easyCode)!

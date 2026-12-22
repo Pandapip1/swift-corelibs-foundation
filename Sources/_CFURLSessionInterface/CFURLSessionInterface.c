@@ -22,6 +22,9 @@
 #include "CFURLSessionInterface.h"
 #include "CFString.h"
 #include <curl/curl.h>
+#include <openssl/ssl.h>
+#include <openssl/x509.h>
+#include <openssl/x509v3.h>
 
 #if !defined(_WIN32)
 #include <dlfcn.h>
@@ -142,6 +145,125 @@ CFURLSessionEasyCode CFURLSession_easy_setopt_tc(CFURLSessionEasyHandle _Nonnull
 
 CFURLSessionEasyCode CFURLSession_easy_setopt_scl(CFURLSessionEasyHandle _Nonnull curl, CFURLSessionOption option, CFURLSessionCloseSocketCallback * _Nullable a) {
     return MakeEasyCode(curl_easy_setopt(curl, option.value, a));
+}
+
+static CFURLSessionServerTrustResult _CFURLSessionServerTrustResultForVerifyError(long error) {
+    switch (error) {
+        case X509_V_OK:
+            return CFURLSessionServerTrustResultTrusted;
+        case X509_V_ERR_CERT_HAS_EXPIRED:
+            return CFURLSessionServerTrustResultExpired;
+        case X509_V_ERR_CERT_NOT_YET_VALID:
+            return CFURLSessionServerTrustResultNotYetValid;
+        case X509_V_ERR_UNABLE_TO_GET_ISSUER_CERT:
+        case X509_V_ERR_UNABLE_TO_GET_ISSUER_CERT_LOCALLY:
+        case X509_V_ERR_DEPTH_ZERO_SELF_SIGNED_CERT:
+        case X509_V_ERR_SELF_SIGNED_CERT_IN_CHAIN:
+            return CFURLSessionServerTrustResultUnknownIssuer;
+        case X509_V_ERR_HOSTNAME_MISMATCH:
+        case X509_V_ERR_IP_ADDRESS_MISMATCH:
+            return CFURLSessionServerTrustResultHostnameMismatch;
+        case X509_V_ERR_INVALID_PURPOSE:
+            return CFURLSessionServerTrustResultWrongUsage;
+        default:
+            return CFURLSessionServerTrustResultUntrusted;
+    }
+}
+
+static const char *const _CFURLSessionLeafValidityLimitStart = "20190630230000Z";
+static const long _CFURLSessionSecondsPerDay = 86400;
+static const long _CFURLSessionMaximumLeafValidityDays = 825;
+static const long _CFURLSessionMaximumLeafValidityExtraSeconds = 3600;
+static const char *const _CFURLSessionValidityPeriodTooLongReason = "the certificate is valid for longer than 825 days";
+
+static bool _CFURLSessionLeafValidityPeriodTooLong(X509 *leaf) {
+    ASN1_TIME *limitStart = ASN1_TIME_new();
+    if (limitStart == NULL || ASN1_TIME_set_string(limitStart, _CFURLSessionLeafValidityLimitStart) != 1) {
+        ASN1_TIME_free(limitStart);
+        return true;
+    }
+    bool issuedUnderLimit = ASN1_TIME_compare(X509_get0_notBefore(leaf), limitStart) >= 0;
+    ASN1_TIME_free(limitStart);
+    if (!issuedUnderLimit) {
+        return false;
+    }
+    int days = 0;
+    int seconds = 0;
+    if (ASN1_TIME_diff(&days, &seconds, X509_get0_notBefore(leaf), X509_get0_notAfter(leaf)) != 1) {
+        return true;
+    }
+    return (long)days * _CFURLSessionSecondsPerDay + seconds
+        > _CFURLSessionMaximumLeafValidityDays * _CFURLSessionSecondsPerDay + _CFURLSessionMaximumLeafValidityExtraSeconds;
+}
+
+static int _CFURLSessionVerifyServerTrust(X509_STORE_CTX *storeContext, void *argument) {
+    CFURLSessionServerTrust *trust = argument;
+    X509_VERIFY_PARAM *parameters = X509_STORE_CTX_get0_param(storeContext);
+    if (X509_VERIFY_PARAM_set1_ip_asc(parameters, trust->host) != 1) {
+        X509_VERIFY_PARAM_set_hostflags(parameters, X509_CHECK_FLAG_NO_PARTIAL_WILDCARDS | X509_CHECK_FLAG_NEVER_CHECK_SUBJECT);
+        if (X509_VERIFY_PARAM_set1_host(parameters, trust->host, 0) != 1) {
+            X509_STORE_CTX_set_error(storeContext, X509_V_ERR_OUT_OF_MEM);
+            return 0;
+        }
+    }
+
+    int verified = X509_verify_cert(storeContext);
+    long verifyError = X509_STORE_CTX_get_error(storeContext);
+    CFURLSessionServerTrustResult result = _CFURLSessionServerTrustResultForVerifyError(verifyError);
+    const char *reason = X509_verify_cert_error_string(verifyError);
+    if (verified == 1 && _CFURLSessionLeafValidityPeriodTooLong(X509_STORE_CTX_get0_cert(storeContext))) {
+        verified = 0;
+        verifyError = X509_V_ERR_APPLICATION_VERIFICATION;
+        result = CFURLSessionServerTrustResultValidityPeriodTooLong;
+        reason = _CFURLSessionValidityPeriodTooLongReason;
+    }
+
+    STACK_OF(X509) *presented = X509_STORE_CTX_get0_untrusted(storeContext);
+    int count = sk_X509_num(presented);
+    unsigned char **certificates = calloc(count, sizeof(unsigned char *));
+    size_t *lengths = calloc(count, sizeof(size_t));
+    int encoded = 0;
+    for (; certificates != NULL && lengths != NULL && encoded < count; encoded++) {
+        int length = i2d_X509(sk_X509_value(presented, encoded), &certificates[encoded]);
+        if (length < 0) {
+            break;
+        }
+        lengths[encoded] = length;
+    }
+
+    int accepted = 0;
+    if (encoded == count) {
+        accepted = trust->callback(trust->userdata, result, reason, (const unsigned char *const *)certificates, lengths, count);
+        X509_STORE_CTX_set_error(storeContext, accepted ? X509_V_OK : (verified == 1 ? X509_V_ERR_APPLICATION_VERIFICATION : verifyError));
+    } else {
+        X509_STORE_CTX_set_error(storeContext, X509_V_ERR_OUT_OF_MEM);
+    }
+
+    for (int index = 0; index < encoded; index++) {
+        OPENSSL_free(certificates[index]);
+    }
+    free(certificates);
+    free(lengths);
+    return accepted;
+}
+
+static CURLcode _CFURLSessionInstallServerTrust(CURL *curl, void *sslContext, void *trust) {
+    SSL_CTX_set_cert_verify_callback(sslContext, _CFURLSessionVerifyServerTrust, trust);
+    return CURLE_OK;
+}
+
+CFURLSessionEasyCode CFURLSession_easy_setopt_server_trust(CFURLSessionEasyHandle _Nonnull curl, CFURLSessionServerTrust *_Nonnull trust) {
+    CURLcode code = curl_easy_setopt(curl, CURLOPT_SSL_CTX_FUNCTION, _CFURLSessionInstallServerTrust);
+    if (code == CURLE_OK) {
+        code = curl_easy_setopt(curl, CURLOPT_SSL_CTX_DATA, trust);
+    }
+    if (code == CURLE_OK) {
+        code = curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 1L);
+    }
+    if (code == CURLE_OK) {
+        code = curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 0L);
+    }
+    return MakeEasyCode(code);
 }
 
 CFURLSessionEasyCode CFURLSession_easy_getinfo_long(CFURLSessionEasyHandle _Nonnull curl, CFURLSessionInfo info, long *_Nonnull a) {

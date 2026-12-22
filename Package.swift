@@ -265,6 +265,7 @@ let package = Package(
             dependencies: [
                 "CoreFoundation",
                 .target(name: "Clibcurl", condition: .when(platforms: [.linux, .android])),
+                .target(name: "Clibssl", condition: .when(platforms: [.linux, .android])),
             ],
             path: "Sources/_CFURLSessionInterface",
             exclude: [
@@ -287,6 +288,14 @@ let package = Package(
             providers: [
                 .brew(["libcurl"]),
                 .apt(["libcurl"])
+            ]
+        ),
+        .systemLibrary(
+            name: "Clibssl",
+            pkgConfig: "openssl",
+            providers: [
+                .brew(["openssl"]),
+                .apt(["libssl-dev"])
             ]
         ),
         .executableTarget(

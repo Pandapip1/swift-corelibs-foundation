@@ -175,6 +175,7 @@ endif()
 find_package(LibXml2 REQUIRED)
 if(FOUNDATION_BUILD_NETWORKING)
     find_package(CURL REQUIRED)
+    find_package(OpenSSL REQUIRED)
 endif()
 
 # Common build flags (_CFURLSessionInterface, _CFXMLInterface, CoreFoundation)

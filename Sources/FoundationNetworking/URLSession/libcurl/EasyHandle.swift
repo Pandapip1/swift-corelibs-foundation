@@ -80,6 +80,9 @@ internal final class _EasyHandle {
     internal lazy var errorBuffer = [UInt8](repeating: 0, count: Int(CFURLSessionEasyErrorSize))
     internal var _config: URLSession._Configuration? = nil
     internal var _url: URL? = nil
+    fileprivate let serverTrust = UnsafeMutablePointer<CFURLSessionServerTrust>.allocate(capacity: 1)
+    fileprivate var serverTrustHost: UnsafeMutablePointer<CChar>?
+    internal var serverTrustFailure: NSError?
 
     init(delegate: _EasyHandleDelegate) {
         self.delegate = delegate
@@ -87,6 +90,8 @@ internal final class _EasyHandle {
     }
     deinit {
         CFURLSessionEasyHandleDeinit(rawHandle)
+        serverTrust.deallocate()
+        free(serverTrustHost)
     }
 }
 
@@ -136,6 +141,7 @@ internal protocol _EasyHandleDelegate: AnyObject {
     func seekInputStream(to position: UInt64) throws
     /// Gets called during the transfer to update progress.
     func updateProgressMeter(with progress: _EasyHandle._Progress)
+    func didReceiveServerTrust(certificateChain: [Data], failure: _ServerTrustFailure?, reason: String) -> NSError?
 }
 extension _EasyHandle {
     func set(verboseModeOn flag: Bool) {
@@ -181,6 +187,9 @@ extension _EasyHandle {
     /// - SeeAlso: https://curl.haxx.se/libcurl/c/CURLOPT_URL.html
     func set(url: URL) throws {
         _url = url
+        if let host = url.host {
+            set(serverTrustHost: host)
+        }
         try url.absoluteString.withCString { urlPtr in
             try url.host?.withCString { hostPtr in
                 guard CFURLSessionCurlHostIsEqual(urlPtr, hostPtr) else {
@@ -295,6 +304,14 @@ extension _EasyHandle {
         //CURLOPT_DEFAULT_PROTOCOL available only in libcurl 7.45.0
     }
     
+    func set(serverTrustHost host: String) {
+        free(serverTrustHost)
+        serverTrustHost = strdup(host)
+        serverTrust.pointee.host = UnsafePointer(serverTrustHost)
+        serverTrustFailure = nil
+        try! CFURLSession_easy_setopt_server_trust(rawHandle, serverTrust).asError()
+    }
+
     func setMinimumTLSVersion() {
         try! CFURLSession_easy_setopt_long(rawHandle, CFURLSessionOptionSSLVERSION, CFURLSessionSSLVersionTLSv1_2).asError()
     }
@@ -606,6 +623,12 @@ fileprivate extension _EasyHandle {
 
     /// Forward the libcurl callbacks into Swift methods
     func setupCallbacks() {
+        serverTrust.initialize(to: CFURLSessionServerTrust(callback: { userdata, result, reason, certificates, lengths, count in
+            guard let handle = _EasyHandle.from(callbackUserData: userdata) else { return 0 }
+            let certificateChain = (0..<count).map { Data(bytes: certificates[$0], count: lengths[$0]) }
+            return handle.didReceiveServerTrust(certificateChain: certificateChain, result: result, reason: String(cString: reason)) ? 1 : 0
+        }, userdata: UnsafeMutableRawPointer(Unmanaged.passUnretained(self).toOpaque()), host: nil))
+
         // write
         try! CFURLSession_easy_setopt_ptr(rawHandle, CFURLSessionOptionWRITEDATA, UnsafeMutableRawPointer(Unmanaged.passUnretained(self).toOpaque())).asError()
         
@@ -847,5 +870,28 @@ extension CFURLSessionEasyCode {
     internal func asError() throws {
         if self == CFURLSessionEasyCodeOK { return }
         throw NSError(domain: "libcurl.Easy", code: Int(self.value))
+    }
+}
+
+fileprivate extension _EasyHandle {
+    func didReceiveServerTrust(certificateChain: [Data], result: CFURLSessionServerTrustResult, reason: String) -> Bool {
+        guard let delegate else { return false }
+        serverTrustFailure = delegate.didReceiveServerTrust(certificateChain: certificateChain, failure: _ServerTrustFailure(result), reason: reason)
+        return serverTrustFailure == nil
+    }
+}
+
+fileprivate extension _ServerTrustFailure {
+    init?(_ result: CFURLSessionServerTrustResult) {
+        switch result {
+        case .trusted: return nil
+        case .expired: self = .expired
+        case .notYetValid: self = .notYetValid
+        case .unknownIssuer: self = .unknownIssuer
+        case .hostnameMismatch: self = .hostnameMismatch
+        case .wrongUsage: self = .wrongUsage
+        case .validityPeriodTooLong: self = .validityPeriodTooLong
+        case .untrusted: self = .untrusted
+        }
     }
 }
