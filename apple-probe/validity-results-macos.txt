@@ -26,3 +26,4 @@ validity days826issued20190630T230001: rejected -67901 “localhost” certifica
 validity days826issued20190630T235959: rejected -67901 “localhost” certificate is not standards compliant
 validity days826issued20190701: rejected -67901 “localhost” certificate is not standards compliant
 validity days825via3000dayintermediate: trusted
+validity clientusage: rejected -67609 “localhost” certificate is not permitted for this usage

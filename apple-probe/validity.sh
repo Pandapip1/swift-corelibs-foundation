@@ -32,6 +32,12 @@ openssl x509 -req -in "$work/via-intermediate.csr" -CA "$out/intermediate.pem" -
     -not_before "$(stamp "$(epoch 2026-01-01T00:00:00Z)")" -not_after "$(stamp $(( $(epoch 2026-01-01T00:00:00Z) + 825 * day )))" \
     -extfile "$work/via-intermediate.ext" -out "$out/days825via3000dayintermediate.pem"
 
+openssl req -new -key "$out/key.pem" -subj "/CN=localhost" -out "$work/client-usage.csr"
+printf 'basicConstraints=critical,CA:FALSE\nkeyUsage=critical,digitalSignature\nextendedKeyUsage=clientAuth\nsubjectAltName=DNS:localhost\n' > "$work/client-usage.ext"
+openssl x509 -req -in "$work/client-usage.csr" -CA "$out/ca.pem" -CAkey "$work/ca.key" -set_serial 2000 \
+    -not_before "$(stamp "$(epoch 2026-01-01T00:00:00Z)")" -not_after "$(stamp $(( $(epoch 2026-01-01T00:00:00Z) + 365 * day )))" \
+    -extfile "$work/client-usage.ext" -out "$out/clientusage.pem"
+
 serial=1
 leaf() {
     openssl req -new -key "$out/key.pem" -subj "/CN=localhost" -out "$work/$1.csr"

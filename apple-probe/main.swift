@@ -16,12 +16,12 @@ func certificate(_ name: String) -> SecCertificate {
     SecCertificateCreateWithData(nil, pem(name) as CFData)!
 }
 
-func evaluate(_ leaf: String, host: String) -> String {
+func evaluate(_ leaf: String, host: String, at date: Date = verifyDate) -> String {
     var trust: SecTrust?
     SecTrustCreateWithCertificates([certificate(leaf)] as CFArray, SecPolicyCreateSSL(true, host as CFString), &trust)
     SecTrustSetAnchorCertificates(trust!, [certificate("ca")] as CFArray)
     SecTrustSetAnchorCertificatesOnly(trust!, true)
-    SecTrustSetVerifyDate(trust!, verifyDate as CFDate)
+    SecTrustSetVerifyDate(trust!, date as CFDate)
     var error: CFError?
     let trusted = SecTrustEvaluateWithError(trust!, &error)
     return trusted ? "trusted" : "rejected \(error.map { CFErrorGetCode($0) } ?? 0)"
@@ -36,7 +36,7 @@ if CommandLine.arguments.count == 3 && CommandLine.arguments[2] == "validity" {
     }
     let anchor = validityCertificate("ca")
     let oneDay: TimeInterval = 86_400
-    for leaf in ["days398", "days399", "days825", "days825plus1s", "days825plus1h", "days825plus3601s", "days825plus2h", "days825plus3h", "days825plus4h", "days825plus6h", "days825plus8h", "days825plus10h", "days825plus11h", "days825plus43199s", "days825plus12h", "days825plus86399s", "days826", "days826plus1s", "days3000", "days826issued20190630", "days826issued20190630T000001", "days826issued20190630T120000", "days826issued20190630T225959", "days826issued20190630T230000", "days826issued20190630T230001", "days826issued20190630T235959", "days826issued20190701", "days825via3000dayintermediate"] {
+    for leaf in ["days398", "days399", "days825", "days825plus1s", "days825plus1h", "days825plus3601s", "days825plus2h", "days825plus3h", "days825plus4h", "days825plus6h", "days825plus8h", "days825plus10h", "days825plus11h", "days825plus43199s", "days825plus12h", "days825plus86399s", "days826", "days826plus1s", "days3000", "days826issued20190630", "days826issued20190630T000001", "days826issued20190630T120000", "days826issued20190630T225959", "days826issued20190630T230000", "days826issued20190630T230001", "days826issued20190630T235959", "days826issued20190701", "days825via3000dayintermediate", "clientusage"] {
         let certificate = validityCertificate(leaf)
         let notBefore = SecCertificateCopyNotValidBeforeDate(certificate)! as Date
         var trust: SecTrust?
@@ -67,6 +67,8 @@ let hostCases: [(String, String)] = [
 for (leaf, host) in hostCases {
     print("host \(leaf) \(host): \(evaluate(leaf, host: host))")
 }
+let beforeValidity = ISO8601DateFormatter().date(from: "2025-06-01T00:00:00Z")!
+print("not-yet-valid localhost localhost: \(evaluate("localhost", host: "localhost", at: beforeValidity))")
 
 var leafTrust: SecTrust?
 SecTrustCreateWithCertificates([certificate("localhost")] as CFArray, SecPolicyCreateSSL(true, "localhost" as CFString), &leafTrust)
