@@ -27,6 +27,31 @@ func evaluate(_ leaf: String, host: String) -> String {
     return trusted ? "trusted" : "rejected \(error.map { CFErrorGetCode($0) } ?? 0)"
 }
 
+if CommandLine.arguments.count == 3 && CommandLine.arguments[2] == "validity" {
+    let directory = fixtures
+    func validityCertificate(_ name: String) -> SecCertificate {
+        let text = try! String(contentsOf: directory.appendingPathComponent("\(name).pem"), encoding: .utf8)
+        let body = text.split(separator: "\n").filter { !$0.hasPrefix("-----") }.joined()
+        return SecCertificateCreateWithData(nil, Data(base64Encoded: body)! as CFData)!
+    }
+    let anchor = validityCertificate("ca")
+    let oneDay: TimeInterval = 86_400
+    for leaf in ["days398", "days399", "days825", "days825plus1s", "days825plus1h", "days825plus3601s", "days825plus2h", "days825plus3h", "days825plus4h", "days825plus6h", "days825plus8h", "days825plus10h", "days825plus11h", "days825plus43199s", "days825plus12h", "days825plus86399s", "days826", "days826plus1s", "days3000", "days826issued20190630", "days826issued20190630T000001", "days826issued20190630T120000", "days826issued20190630T225959", "days826issued20190630T230000", "days826issued20190630T230001", "days826issued20190630T235959", "days826issued20190701", "days825via3000dayintermediate"] {
+        let certificate = validityCertificate(leaf)
+        let notBefore = SecCertificateCopyNotValidBeforeDate(certificate)! as Date
+        var trust: SecTrust?
+        let chain = leaf.hasSuffix("intermediate") ? [certificate, validityCertificate("intermediate")] : [certificate]
+        SecTrustCreateWithCertificates(chain as CFArray, SecPolicyCreateSSL(true, "localhost" as CFString), &trust)
+        SecTrustSetAnchorCertificates(trust!, [anchor] as CFArray)
+        SecTrustSetAnchorCertificatesOnly(trust!, true)
+        SecTrustSetVerifyDate(trust!, notBefore.addingTimeInterval(oneDay) as CFDate)
+        var error: CFError?
+        let trusted = SecTrustEvaluateWithError(trust!, &error)
+        print("validity \(leaf): \(trusted ? "trusted" : "rejected \(CFErrorGetCode(error!)) \(CFErrorCopyDescription(error!) as String)")")
+    }
+    exit(0)
+}
+
 if CommandLine.arguments.count == 2 {
 let hostCases: [(String, String)] = [
     ("localhost", "localhost"), ("localhost", "127.0.0.1"), ("localhost", "LOCALHOST"),

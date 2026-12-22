@@ -1,0 +1,28 @@
+validity days398: trusted
+validity days399: trusted
+validity days825: trusted
+validity days825plus1s: trusted
+validity days825plus1h: trusted
+validity days825plus3601s: rejected -67901 “localhost” certificate is not standards compliant
+validity days825plus2h: rejected -67901 “localhost” certificate is not standards compliant
+validity days825plus3h: rejected -67901 “localhost” certificate is not standards compliant
+validity days825plus4h: rejected -67901 “localhost” certificate is not standards compliant
+validity days825plus6h: rejected -67901 “localhost” certificate is not standards compliant
+validity days825plus8h: rejected -67901 “localhost” certificate is not standards compliant
+validity days825plus10h: rejected -67901 “localhost” certificate is not standards compliant
+validity days825plus11h: rejected -67901 “localhost” certificate is not standards compliant
+validity days825plus43199s: rejected -67901 “localhost” certificate is not standards compliant
+validity days825plus12h: rejected -67901 “localhost” certificate is not standards compliant
+validity days825plus86399s: rejected -67901 “localhost” certificate is not standards compliant
+validity days826: rejected -67901 “localhost” certificate is not standards compliant
+validity days826plus1s: rejected -67901 “localhost” certificate is not standards compliant
+validity days3000: rejected -67901 “localhost” certificate is not standards compliant
+validity days826issued20190630: trusted
+validity days826issued20190630T000001: trusted
+validity days826issued20190630T120000: trusted
+validity days826issued20190630T225959: trusted
+validity days826issued20190630T230000: rejected -67901 “localhost” certificate is not standards compliant
+validity days826issued20190630T230001: rejected -67901 “localhost” certificate is not standards compliant
+validity days826issued20190630T235959: rejected -67901 “localhost” certificate is not standards compliant
+validity days826issued20190701: rejected -67901 “localhost” certificate is not standards compliant
+validity days825via3000dayintermediate: trusted
