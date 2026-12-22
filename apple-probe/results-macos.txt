@@ -1,0 +1,62 @@
+ProductName:		macOS ProductVersion:		27.2.1 BuildVersion:		26B131 
+host localhost localhost: trusted
+host localhost 127.0.0.1: trusted
+host localhost LOCALHOST: trusted
+host wildcard a.example.test: trusted
+host wildcard a.b.example.test: rejected -67602
+host wildcard example.test: rejected -67602
+host partial-wildcard foo.example.test: rejected -67602
+host partial-wildcard bar.example.test: rejected -67602
+host wildcard-localhost a.localhost: rejected -67602
+host wildcard-localhost localhost: rejected -67602
+host ip-as-dns 127.0.0.1: rejected -67602
+host common-name-only localhost: rejected -67602
+host common-name-ip-only 127.0.0.1: rejected -67602
+host common-name-beside-san localhost: rejected -67602
+host mismatch localhost: rejected -67602
+host expired localhost: rejected -67818
+host untrusted localhost: rejected -25318
+credential(trust:) persistence=1 user=nil password=nil hasPassword=false
+persistence raw values: none=0 forSession=1 permanent=2 synchronizable=3
+default-handling common-name-only
+default-handling expired
+default-handling mismatch
+default-handling untrusted
+disposition cancelAuthenticationChallenge
+disposition performDefaultHandling
+disposition rejectProtectionSpace
+disposition rejectProtectionSpace then trust
+disposition useCredential(nil)
+disposition useCredential(other trust)
+disposition useCredential(trust)
+disposition useCredential(user forSession)
+disposition useCredential(user none)
+disposition useCredential(user permanent)
+level both
+level both session-default
+level session-only
+level task-only
+trusted-server performDefaultHandling
+trusted-server rejectProtectionSpace
+trusted-server useCredential(nil)
+default-handling common-name-only: error -1202 calls=["task:NSURLAuthenticationMethodServerTrust"]
+default-handling expired: error -1202 calls=["task:NSURLAuthenticationMethodServerTrust"]
+default-handling mismatch: error -1202 calls=["task:NSURLAuthenticationMethodServerTrust"]
+default-handling untrusted: error -1202 calls=["task:NSURLAuthenticationMethodServerTrust"]
+disposition cancelAuthenticationChallenge: error -999 calls=["task:NSURLAuthenticationMethodServerTrust"]
+disposition performDefaultHandling: error -1202 calls=["task:NSURLAuthenticationMethodServerTrust"]
+disposition rejectProtectionSpace: error -1202 calls=["task:NSURLAuthenticationMethodServerTrust"]
+disposition rejectProtectionSpace then trust: error -1202 calls=["task:NSURLAuthenticationMethodServerTrust"]
+disposition useCredential(nil): error -1202 calls=["task:NSURLAuthenticationMethodServerTrust"]
+disposition useCredential(other trust): status 200 calls=["task:NSURLAuthenticationMethodServerTrust"]
+disposition useCredential(trust): status 200 calls=["task:NSURLAuthenticationMethodServerTrust"]
+disposition useCredential(user forSession): status 200 calls=["task:NSURLAuthenticationMethodServerTrust"]
+disposition useCredential(user none): status 200 calls=["task:NSURLAuthenticationMethodServerTrust"]
+disposition useCredential(user permanent): status 200 calls=["task:NSURLAuthenticationMethodServerTrust"]
+level both: status 200 calls=["session:NSURLAuthenticationMethodServerTrust"]
+level both session-default: error -1202 calls=["session:NSURLAuthenticationMethodServerTrust"]
+level session-only: status 200 calls=["session:NSURLAuthenticationMethodServerTrust"]
+level task-only: status 200 calls=["task:NSURLAuthenticationMethodServerTrust"]
+trusted-server performDefaultHandling: status 200 calls=["task:NSURLAuthenticationMethodServerTrust"]
+trusted-server rejectProtectionSpace: status 200 calls=["task:NSURLAuthenticationMethodServerTrust"]
+trusted-server useCredential(nil): status 200 calls=["task:NSURLAuthenticationMethodServerTrust"]
