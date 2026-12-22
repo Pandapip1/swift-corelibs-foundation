@@ -217,6 +217,22 @@ func printOpenFileDescriptors() {
 
 var arguments = ProcessInfo.processInfo.arguments.dropFirst().makeIterator()
 
+func fetch(_ url: URL) {
+    let done = DispatchSemaphore(value: 0)
+    nonisolated(unsafe) var outcome = ""
+    let task = URLSession(configuration: .ephemeral).dataTask(with: url) { _, response, error in
+        if let error {
+            outcome = "error \((error as NSError).code)"
+        } else {
+            outcome = "status \((response as! HTTPURLResponse).statusCode)"
+        }
+        done.signal()
+    }
+    task.resume()
+    done.wait()
+    print(outcome)
+}
+
 guard let arg = arguments.next() else {
     fatalError("The unit test must specify the correct number of flags and arguments.")
 }
@@ -267,6 +283,12 @@ case "--nspathfor":
     let test = NSURLForPrintTest(method: method, identifier: identifier)
     test.run()
 #endif
+
+case "--fetch":
+    guard let target = arguments.next().flatMap(URL.init(string:)) else {
+        fatalError("Usage: --fetch <URL>")
+    }
+    fetch(target)
 
 #if !os(Windows)
 case "--signal-test":
